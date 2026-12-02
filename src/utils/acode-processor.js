@@ -1,6 +1,6 @@
 import { normalizeDate, cleanName, stripOrgSuffix, parseTimeRange } from './acode-formatters';
 import { readExcel } from './acode-excel';
-import { CODE_RULES } from '../constants/acode-rules';
+import { CODE_RULES, AA03_PRICE } from '../constants/acode-rules';
 
 export const validateColumns = (fileHeaders) => {
     const missing = [];
@@ -122,7 +122,9 @@ export const processData = async (files, updateProgress) => {
             if (dateList.length === 0) return;
 
             let rowRevenue = totalSubtotal;
-            if (rowRevenue === 0) {
+            if (rowRevenue === 0 && code === 'AA03') {
+                rowRevenue = AA03_PRICE * (totalQty || dateList.length);
+            } else if (rowRevenue === 0) {
                 const listedPrice = parseFloat(row['給付價格'] || 0);
                 if (listedPrice > 0) {
                     rowRevenue = listedPrice * (totalQty || dateList.length);
@@ -142,7 +144,17 @@ export const processData = async (files, updateProgress) => {
                 let assignmentNote = '';
                 let isMatched = false;
 
-                if (code === 'AA07') {
+                if (code === 'AA03') {
+                    const govWorkers = String(row['服務人員'] || '')
+                        .split(/[、,，;；]/)
+                        .map(n => cleanName(stripOrgSuffix(n)))
+                        .filter(n => n && n !== '未知');
+                    if (govWorkers.length > 0) {
+                        targetWorkers = Array.from(new Set(govWorkers));
+                        assignmentNote = '清冊指定人員(AA03)';
+                        isMatched = true;
+                    }
+                } else if (code === 'AA07') {
                     const month = date.substring(0, 7);
                     const monthKey = `${month}_${client}`;
                     const monthWorkers = monthlyServiceMap[monthKey];
